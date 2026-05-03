@@ -192,6 +192,7 @@ insert into Categories(CategoryName,Description)
 
  insert into Products(ProductName,CategoryID,Price,Stock)
  values
+ ('Keybord',1,39.99,0),
  ('Smartphone',1,699.99,50),
  ('Laptop',1,999.99,30),
  ('T-shirt',2,19.99,100),
@@ -202,6 +203,7 @@ insert into Categories(CategoryName,Description)
 
  insert into Customer(FirstName,LastName,Email,Phone,Address,City,State,ZipCode,Country)
  values
+ ('Ishwar','Panchariya','ishwar.panchariya@example.com','9960134220','123 ELm St','Springfield','IL','62701','USA'),
  ('Sameer','Khanna','sameer.khanna@example.com','123-456-7890','123 ELm St','Springfield','IL','62701','USA'),
   ('Jane','Smith','Jane.smith@example.com','234-456-8901','456 Oak St','Madison','WL','53703','USA'),
    ('Harshad','Patel','harshad.patel@example.com','345-678-9012','789 Dalal St','Mumbai','Maharastra','41520','INDIA');
@@ -264,3 +266,521 @@ join Categories c
 on p.CategoryID=c.CategoryID
 group by c.CategoryID,c.CategoryName)sub
 where rn=1;
+
+--Quary 6: List All products that are out of stock
+1.  select * from Products where Stock=0;
+2. select ProductID,ProductName,Stock from Products where Stock=0;
+
+ -- with categor name
+ select p.ProductID,p.ProductName,c.CategoryName,p.Stock from Products p
+ join Categories c on p.CategoryID=c.CategoryID
+  where Stock=0;
+--Quary 7: Find Customer who placed order in the last 30 days
+
+select c.CustomerID,c.FirstName,c.LastName,c.Phone,c.Email
+from Customer c join Orders o on c.CustomerID=o.CustomerID
+where o.OrderDate >=DATEADD(DAY,-30,GETDATE());
+
+--Quary 8: Calculate the total number of order placed each month
+
+select YEAR(Orderdate) as OrderYears,
+month(Orderdate) as OrderMonth ,
+Count(OrderID) as TotalOrder
+from Orders
+group by YEAR(Orderdate),month(Orderdate)
+order by OrderYears,OrderMonth;
+
+--Quary 9: Retriev the details of the most recent order
+
+select o.OrderID,o.OrderDate ,o.TotalAmount,c.FirstName,c.LastName
+from Orders o join Customer c
+on o.CustomerID=c.CustomerID
+order by o.OrderDate desc;
+
+--Quary 10: Find the average price of Products in each Category
+
+select c.CategoryID,c.CategoryName,AVG(p.Price) as 'TotalPrice of Product'
+from Categories c join Products p
+on c.CategoryID=p.CategoryID
+group by c.CategoryID,c.CategoryName;
+
+--Quary 11: list customer who have never placed an order
+
+select c.CustomerID,c.FirstName,c.LastName,c.Phone,c.Email,o.OrderID,o.TotalAmount
+from Customer c full join Orders o
+on c.CustomerID=o.CustomerID
+where o.OrderID is null;
+
+--Quary 12: Retrieve the total Quantity sold for each product
+
+select p.ProductID,p.ProductName,SUM(oi.Quantity) as 'Total Quantity'
+from Products p join OrderItems oi
+on p.ProductID=oi.ProductID
+group by p.ProductID,p.ProductName;
+
+--Quary 13: Calculate the total revenue generated from each category
+
+select c.CategoryID,c.CategoryName,SUM(oi.Quantity *oi.Price) as TotalRevanue
+from OrderItems oi join Products p
+on oi.ProductID=p.ProductID
+join Categories c
+on c.CategoryID=p.CategoryID
+group by c.CategoryID,c.CategoryName
+order by TotalRevanue desc;
+
+--Quary 14: Find the highest-priced product in each category
+
+select top 3 c.CategoryName,p1.ProductName,p1.Price
+from Products p1 join Categories c
+on p1.CategoryID=c.CategoryID
+WHERE p1.Price = (select max (price) from Products p2 where p2.CategoryID=p1.CategoryID)
+order by p1.Price desc;
+
+--Quary 15:  Retrieve ordes with a total amount greater than a specific value (e.g.,$500)
+select  o.OrderID,c.CustomerID,c.FirstName,c.LastName,o.TotalAmount
+from Orders o join Customer c
+on o.CustomerID=c.CustomerID
+where o.TotalAmount>500
+order by o.TotalAmount desc;
+
+--Quary 16: List Products along with the number of order the appear in
+select p.ProductID,p.ProductName,COUNT(oi.OrderID) as OrderCount
+from Products p join OrderItems oi
+on p.ProductID=oi.ProductID
+group by p.ProductID,p.ProductName
+order by OrderCount desc;
+
+--Quary 17: Find the top 3 most Frequently ordered products
+select top 3 p.ProductID,p.ProductName,COUNT(oi.OrderID) as OrderCount
+from OrderItems oi join Products p
+on p.ProductID=oi.ProductID
+group by  p.ProductID,p.ProductName
+order by OrderCount ;
+
+--Quary 18: Calculate the total number of customer from each cuntory
+
+select Country, COUNT(CustomerID) as TotalAmount
+from Customer group by Country
+order by TotalAmount desc ;
+
+--Quary 19: Retrieve the list of Customer along with their total spendding 
+
+select c.CustomerID,c.FirstName,c.LastName ,sum(o.TotalAmount) as TotalSpending
+from Customer c join Orders o 
+on c.CustomerID=o.CustomerID
+group by c.CustomerID,c.FirstName,c.LastName
+order by TotalSpending desc;
+
+--Quary 20: List orders with more than a specified number of item (e.g.,5 items)
+select o.OrderID,c.CustomerID,c.FirstName,c.LastName, count(oi.OrderItemID) as NumberofItems
+from Orders o join OrderItems oi
+on o.OrderID=oi.OrderID
+join Customer c
+on o.CustomerID= c.CustomerID
+group by  o.OrderID,c.CustomerID,c.FirstName,c.LastName
+having count (oi.OrderItemID) >1
+order by NumberofItems desc;
+
+
+--------------------Automate SQL Server Logging With Triggers-------------------------------
+
+-- Step 1: Create a log Table
+create table changelog (
+LogID int primary key identity (1,1),
+TableName nvarchar (50),
+Operation nvarchar (20),
+RecordId int,
+ChangeDate Datetime default getdate(),
+ChangedBy nvarchar (100)
+);
+
+go
+--Step 2 Create Triggers for Each Table 
+
+   --A. Triggers for Products  Table 
+
+   -- Triggers for INSERT on Products table
+   create  trigger trg_insert_Product
+   on Products
+   After INSERT
+   as
+   begin
+    -- insert a record into the changelog table
+
+	insert into changelog(TableName,Operation,RecordId,ChangedBy)
+	select 'Product','insert',inserted.ProductID, SYSTEM_USER
+	from inserted;
+	
+	--Display a massege indicating that the Trigger has fried
+	print 'insert operation logged for product table.';
+
+   end;
+   go
+
+   -- Try to insert one record into the Product table 
+   insert into Products(ProductName,CategoryID,Price,Stock)values('Wireless Mouse ',1,4.99,20);
+      insert into Products(ProductName,CategoryID,Price,Stock)values('Spiderman Multiverse Comic',3,2.50,150);
+
+
+   --Triggers for UPDATE on Products table
+
+      create trigger trg_update_Product
+   on Products
+   After UPDATE
+   as
+   begin
+    -- insert a record into the changelog table
+
+	insert into changelog(TableName,Operation,RecordId,ChangedBy)
+	select 'Products','update',inserted.ProductID, SYSTEM_USER
+	from inserted;
+	
+	--Display a massege indicating that the Trigger has fried
+	print 'update operation logged for product table.';
+
+   end;
+   go
+
+   --Try to update any record from Product table
+   update Products set Price= Price-300 where ProductID=2;
+
+
+   --Triggers for DELETE on Products table
+
+      create trigger trg_deleted_Product
+   on Products
+   After Delete
+   as
+   begin
+    -- insert a record into the changelog table
+
+	insert into changelog(TableName,Operation,RecordId,ChangedBy)
+	select 'Products','delete',deleted.ProductID, SYSTEM_USER
+	from deleted;
+	
+	--Display a massege indicating that the Trigger has fried
+	print 'delete operation logged for product table.';
+
+   end;
+   go
+
+    --Try to update any record from Product table
+	delete from Products where ProductID=8;
+
+	--B Triggers for Customer Table
+
+	--Triggers for INSERT on Customer table
+    
+	 create  trigger trg_insert_Customer
+   on Customer
+   After INSERT
+   as
+   begin
+    -- insert a record into the changelog table
+
+	insert into changelog(TableName,Operation,RecordId,ChangedBy)
+	select 'Customers','insert',inserted.CustomerID, SYSTEM_USER
+	from inserted;
+	
+	--Display a massege indicating that the Trigger has fried
+	print 'insert operation logged for Customer table.';
+
+   end;
+   go
+
+   --Triggers for UPDATE on Customers table
+
+    create  trigger trg_Update_Customer
+   on Customer
+   After UPDATE
+   as
+   begin
+    -- insert a record into the changelog table
+
+	insert into changelog(TableName,Operation,RecordId,ChangedBy)
+	select 'Customer','Update',inserted.CustomerID, SYSTEM_USER
+	from inserted;
+	
+	--Display a massege indicating that the Trigger has fried
+	print 'Update operation logged for Customer table.';
+
+   end;
+   go
+
+
+   --Triggers for DELETE on Customer table
+
+    create  trigger trg_Delete_Customer
+   on Customer
+   After delete
+   as
+   begin
+    -- insert a record into the changelog table
+
+	insert into changelog(TableName,Operation,RecordId,ChangedBy)
+	select 'Customer','delete',deleted.CustomerID, SYSTEM_USER
+	from deleted;
+	
+	--Display a massege indicating that the Trigger has fried
+	print 'delete operation logged for Customer table.';
+
+   end;
+   go
+
+   --Try to insert a new record to see the effect of Triggers
+
+insert into Customer(FirstName,LastName,Email,Phone,Address,City,State,ZipCode,Country)
+ values
+ ('Virat','Kholi','virat.kholi@example.com','2345672340','Shout Delhi','Delhi','Delhi','443546','INDIA');
+
+
+    --Try to update an Existing record to see the effect of Triggers
+
+	update Customer set State='Florida' where State='IL';
+
+--Try to update an Existing record to see the effect of Triggers
+ 
+ delete from Customer where CustomerID=5;       
+
+ ----------------------------Manuvali create Indexes----------------------
+
+ --A. Indexes on Categories Table 
+ --1. Clustered Index on CetegoryID :Usially create with the primary key
+ */
+ --Clustered Index on Categories Table (CategoryID)
+ create Clustered index idx_Categories_CategoryID
+ on Categories(CategoryID);
+ 
+ /*
+ --B Indexes on Product Table.
+    1. Clustered Index on ProductID : this is usuelly Created automatically when the primary key is defind.
+   
+*/
+
+--Drop Foreign key Constraint from OrderItems Table
+alter table OrderItems drop Constraint FK__OrderItem__Produ__1BFD2C07;
+
+--Clustered Index on Products Table (ProductID)
+ create Clustered index idx_Products_ProductID
+ on Products(ProductID);
+
+  --2. Non Clustered Index on CategoryID : to speed up queries filtering by CategoryID.
+
+  create nonClustered index idx_Products_CategoryID
+ on Products(CategoryID);
+ go
+
+  --3. Non Clusterd Index on Price: to speed up queries filtering or sorting by price.
+
+    create nonClustered index idx_Products_Price
+    on Products(Price);
+     go
+
+---Recreate Foreign key Constraint on OrderItems (ProductID Column)
+Alter table OrderItems add Constraint FK_OrderItems_Products
+FOREIGN KEY (ProductID) references Products (ProductID);
+go
+
+
+--C. Indexes on Orders Table
+--1.Clusterd Index on OrderID: usually created with the primary key
+
+--Drop Foreign key Constraint from OrderItems Table OrderID
+alter table OrderItems drop Constraint [FK__OrderItem__Order__1CF15040];
+
+--Clustered Index on OrderID
+create Clustered index idx_Orders_OrderID
+ on Orders(OrderID);
+ go
+
+--2. Non Clustered Index on CustomerID : to speed up queries filtering by CustomerId.
+
+create nonClustered index idx_Orders_CustomerID
+ on Orders(CustomerID);
+ go
+
+
+--3. Non Clusterd Index on OrderDate: to speed up queries filtering or sorting by Orders.
+create nonClustered index idx_Order_OrderDate
+ on Orders(OrderDate);
+ go
+
+
+ ---Recreate Foreign key Constraint on OrderItems (OrderID Column)
+Alter table OrderItems add Constraint FK_OrderItems_OrderID
+FOREIGN KEY (OrderID) references Orders (OrderID);
+go
+
+--D. Indexes  on OrderItems Table
+--1.Clusterd Index on OrderItemID: usually created with the primary key
+--Clustered Index on OrderItems
+create Clustered index idx_OrderItems_OrderItemID
+ on OrderItems(OrderItemID);
+ go
+
+
+--2. Non Clustered Index on OrderID : to speed up queries filtering by OrderId.
+create nonClustered index idx_OrderItems_OrderId
+ on OrderItems(OrderId);
+ go
+
+--3. Non Clusterd Index on ProductID: to speed up queries filtering or sorting by ProductID.
+create nonClustered index idx_OrderItems_ProductID
+ on OrderItems(ProductID);
+ go
+
+ --E. Indexes  on Customer Table
+--1.Clusterd Index on CustomerID: usually created with the primary key
+
+--Drop Foreign key Constraint from Orders Table CustomerID
+alter table Orders drop Constraint [FK__Orders__Customer__1920BF5C];
+
+--Clustered Index on CustomerID
+create Clustered index idx_Customer_CustomerID
+ on Customer(CustomerID);
+ go
+
+
+--2. Non Clustered Index on Email : to speed up queries filtering by Email.
+create nonClustered index idx_Customer_Email
+ on Customer(Email);
+ go
+
+--3. Non Clusterd Index on Country: to speed up queries filtering  by Country.
+create nonClustered index idx_Customer_Country
+ on Customer(Country);
+ go
+
+
+ ---Recreate Foreign key Constraint on Orders(CustomerID Column)
+Alter table Orders add Constraint FK_Orders_CustomerID
+FOREIGN KEY (CustomerID) references Customer (CustomerID);
+go
+
+
+-----------------------------------------  Implemenring Views  -------------------------------------------
+
+---View for Product Details: A view COmbining product details with category names
+create view vw_ProductDeails As
+select p.ProductID,p.ProductName,p.Price,p.Stock,c.CategoryName
+from Products p inner join Categories c
+on p.CategoryID = c.CategoryID;
+go
+---Display product details with category names using view
+select * from vw_ProductDeails
+
+--- View for Customer Orders : A view to get a Summary of orders placed by each customer.
+create view vw_CustomerOrders 
+as
+select c.CustomerID,c.FirstName,c.LastName,count(o.OrderID) as TotalOrders,
+sum(oi.Quantity*p.Price) AS TotalAmount
+from Customer c
+inner join Orders o on c.CustomerID = o.CustomerID
+inner join OrderItems oi on o.OrderID = oi.OrderID
+inner join Products p on oi.ProductID = p.ProductID
+group by c.CustomerID,c.FirstName,c.LastName;
+go
+
+
+---View for Recent Orders: A view to Display orders placed in the last 30 days.  
+
+create view vw_RecentOrders 
+as
+select o.OrderID,o.OrderDate,c.CustomerID,c.FirstName,c.LastName,
+sum(oi.Quantity*oi.Price) AS OrderAmount
+from Customer c
+inner join Orders o on c.CustomerID = o.CustomerID
+inner join OrderItems oi on o.OrderID = oi.OrderID
+group by o.OrderID,o.OrderDate,c.CustomerID,c.FirstName,c.LastName;
+go
+
+select* from vw_RecentOrders
+
+---Quary 31: Retrive all Products with Category Names.
+
+select* from vw_ProductDeails;
+
+---Quary 32: Retrive Product within a specific price Range 
+
+select * from vw_ProductDeails where Price between 10 and 500;
+
+---Quary 33: Count the number of product in each Category
+select CategoryName,count(ProductID)as ProductCount
+from vw_ProductDeails
+group by CategoryName;
+
+---Quary 34: REtrive Customer with more than 1 Orders
+select * from vw_CustomerOrders where TotalOrders>1;
+
+---Quary 35: Retrie th Total Amount spent by Each Customer
+
+
+select CustomerID,FirstName,LastName,TotalAmount 
+from vw_CustomerOrders
+order by TotalAmount desc;
+
+---Quary 36: Retrive Recent Orders Above a Certain Amount.
+
+select* from vw_RecentOrders where OrderAmount> 100;
+
+---Quary 37: Retrive the Latest Order for Each Customer.
+
+select ro.OrderID,ro.OrderDate,ro.CustomerID,ro.FirstName,ro.LastName,ro.OrderAmount
+from vw_RecentOrders ro
+inner join 
+(select CustomerID,max(OrderDate)as LatestOrderDate from vw_RecentOrders group by CustomerID)
+ latest
+ on ro.CustomerID = latest.CustomerID and ro.OrderDate = latest.LatestOrderDate;
+ go
+
+ ---Quary 38: Retrive Products in a Specific Category
+ 
+ select * from vw_ProductDeails where CategoryName='Electronic';
+
+ ---Quary 39: Retrive total sales for each category.
+
+ select pd.CategoryName, sum(oi.Quantity*p.Price) as TotalSales 
+ from OrderItems oi
+ inner join Products p on oi.ProductID = oi.ProductID
+ inner join vw_ProductDeails pd on p.ProductID = pd.ProductID
+ group by pd.CategoryName
+ order by TotalSales desc;
+
+ ---Quary 40: Retrive Customer orders with product details.
+ 
+
+ select co.CustomerID,co.FirstName,co.LastName,o.OrderID,o.OrderDate,pd.ProductName,oi.Quantity,pd.Price
+ from Orders o
+ inner join OrderItems oi on o.OrderID = oi.OrderID
+ inner join vw_ProductDeails pd on oi.ProductID=pd.ProductID
+ inner join vw_CustomerOrders co on o.CustomerID = co.CustomerID
+ order by o.OrderDate desc;
+
+ ---Quary 41: Retrive  top 5 customers by total spending
+
+
+ select  top 5 *from vw_CustomerOrders;
+
+ ---Quary 42: Retrive Products with low Stock.
+
+ select * from vw_ProductDeails where Stock< 10;
+
+ ---Quary 43: Retrive Orders palsed in the Last 7 day
+
+ select* from vw_RecentOrders where OrderDate>= DATEADD(day,-7,getdate());
+
+
+ ---Quary 44: Retrive Products sold in the Month
+ ---Using the vw_RecentOrders view to find products sold in the last month.
+ select  p.ProductID,p.ProductName,sum(oi.Quantity) as Totalsold
+ from Orders o
+ inner join OrderItems oi on o.OrderID = oi.OrderID
+ inner join Products p on oi.ProductID = p.ProductID
+ where o.OrderDate>=DATEADD(month,-1,getdate())
+ group by p.ProductID,p.ProductName
+ order by Totalsold desc;
+
+
+
+
+
