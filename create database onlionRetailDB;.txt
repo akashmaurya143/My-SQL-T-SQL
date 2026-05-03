@@ -1,0 +1,266 @@
+create database onlionRetailDB;
+go
+use onlionRetailDB
+
+create table Customer (
+CustomerId int primary key identity(1,1),
+FirstName nvarchar (50),
+LastName nvarchar (50),
+Email nvarchar (100),
+Phone nvarchar (50),
+Address nvarchar (500),
+City nvarchar (50),
+State nvarchar(50),
+ZipCode nvarchar (50),
+Country nvarchar (50),
+CreatedAt datetime default getdate(),
+);
+
+create table Products(
+ProductID int primary key identity (1,1),
+ProductName nvarchar (100),
+CategoryID int,
+Price decimal (10,2),
+Stock int ,
+CreatedAt datetime default getdate()
+);
+
+Create table Categories (
+CategoryID int primary key identity (1,1),
+CategoryName nvarchar (100),
+Description nvarchar (300),
+);
+ 
+
+create table Orders (
+OrderID int primary key identity (1,1),
+CustomerID int ,
+OrderDate datetime default getdate(),
+TotalAmount decimal (10,2),
+foreign key (CustomerId) references Customer (customerId),
+);
+
+create table OrderItems(
+OrderItemID int primary key identity (1,1),
+OrderID int ,
+ProductID int,
+Quantity int,
+Price decimal (10,2),
+foreign key (ProductID) references Products (ProductID),
+foreign key (OrderID) references Orders (OrderID),
+);
+
+
+insert into Categories(CategoryName,Description)
+ values
+ ('Electronic','Devices and Gadgets'),
+ ('Clothing','Apparel and Accessories'),
+ ('Books','Printed and Electronic Books');
+
+ insert into Products(ProductName,CategoryID,Price,Stock)
+ values
+ ('Smartphone',1,699.99,50),
+ ('Laptop',1,999.99,30),
+ ('T-shirt',2,19.99,100),
+ ('Jeens',2,49.99,60),
+ ('Fiction',3,14.99,200),
+ ('Science Journal',3,29.99,150);
+
+
+ insert into Customer(FirstName,LastName,Email,Phone,Address,City,State,ZipCode,Country)
+ values
+ ('Sameer','Khanna','sameer.khanna@example.com','123-456-7890','123 ELm St','Springfield','IL','62701','USA'),
+  ('Jane','Smith','Jane.smith@example.com','234-456-8901','456 Oak St','Madison','WL','53703','USA'),
+   ('Harshad','Patel','harshad.patel@example.com','345-678-9012','789 Dalal St','Mumbai','Maharastra','41520','INDIA');
+
+   Insert into Orders(CustomerID,OrderDate,TotalAmount)
+   values
+   (1,GETDATE(),719.98),
+   (2,GETDATE(),49.99),
+   (3,GETDATE(),44.98); 
+
+
+   insert into OrderItems(OrderID,ProductID,Quantity,Price)
+   values
+   (1,1,1,699.99),
+   (1,3,1,19.99),
+   (2,4,1,49.99),
+   (3,5,1,14.99),
+   (3,6,1,29.99);
+
+
+--Quary 1:Retrieve all orders  for spacific customer
+select o.OrderID,o.OrderDate,o.TotalAmount,oi.ProductID,p.ProductName,oi.Quantity,oi.Price
+from Orders o
+join OrderItems oi on o.OrderID =oi.OrderID
+join Products p on oi.ProductID =p.ProductID
+where o.CustomerID =1;
+
+--Quary 2: find the total sales for each product
+
+select p. ProductID,p.ProductName,sum(oi.Quantity*oi.Price) as 'Total Sales'
+from OrderItems oi
+join Products p on oi.ProductID=p.ProductID
+group by p.ProductID,p.ProductName
+order by 'Total Sales' desc ; 
+
+--Quary 3: Calculate the average order value
+
+select AVG(TotalAmount) as AverageOrderValue from Orders;
+
+--Quary 4: List the top 5 customer by total spending
+select CustomerID,FirstName,LastName,TotalSpent
+from
+(select c.CustomerID,c.FirstName,c.LastName,SUM(o.TotalAmount) as TotalSpent,
+row_number() over (order by sum(o.TotalAmount) desc )as rn
+from Customer c
+join Orders o on c.CustomerID=o.CustomerID
+group by c.CustomerId,c.FirstName,c.LastName)
+sub where rn<=5
+;
+
+--Quary 5: Retrieve the most popular product category
+select CategoryID,CategoryName,TotalQuantitySold
+from(
+select c.CategoryID,c.CategoryName,SUM(oi.Quantity) as TotalQuantitySold,
+Row_number() over (order by SUM(oi.Quantity)desc) as rn
+from OrderItems oi
+join Products p
+on oi.ProductID=p.ProductID
+join Categories c
+on p.CategoryID=c.CategoryID
+group by c.CategoryID,c.CategoryName)sub
+where rn=1;
+create database onlionRetailDB;
+go
+use onlionRetailDB
+
+create table Customer (
+CustomerId int primary key identity(1,1),
+FirstName nvarchar (50),
+LastName nvarchar (50),
+Email nvarchar (100),
+Phone nvarchar (50),
+Address nvarchar (500),
+City nvarchar (50),
+State nvarchar(50),
+ZipCode nvarchar (50),
+Country nvarchar (50),
+CreatedAt datetime default getdate(),
+);
+
+create table Products(
+ProductID int primary key identity (1,1),
+ProductName nvarchar (100),
+CategoryID int,
+Price decimal (10,2),
+Stock int ,
+CreatedAt datetime default getdate()
+);
+
+Create table Categories (
+CategoryID int primary key identity (1,1),
+CategoryName nvarchar (100),
+Description nvarchar (300),
+);
+ 
+
+create table Orders (
+OrderID int primary key identity (1,1),
+CustomerID int ,
+OrderDate datetime default getdate(),
+TotalAmount decimal (10,2),
+foreign key (CustomerId) references Customer (customerId),
+);
+
+create table OrderItems(
+OrderItemID int primary key identity (1,1),
+OrderID int ,
+ProductID int,
+Quantity int,
+Price decimal (10,2),
+foreign key (ProductID) references Products (ProductID),
+foreign key (OrderID) references Orders (OrderID),
+);
+
+
+insert into Categories(CategoryName,Description)
+ values
+ ('Electronic','Devices and Gadgets'),
+ ('Clothing','Apparel and Accessories'),
+ ('Books','Printed and Electronic Books');
+
+ insert into Products(ProductName,CategoryID,Price,Stock)
+ values
+ ('Smartphone',1,699.99,50),
+ ('Laptop',1,999.99,30),
+ ('T-shirt',2,19.99,100),
+ ('Jeens',2,49.99,60),
+ ('Fiction',3,14.99,200),
+ ('Science Journal',3,29.99,150);
+
+
+ insert into Customer(FirstName,LastName,Email,Phone,Address,City,State,ZipCode,Country)
+ values
+ ('Sameer','Khanna','sameer.khanna@example.com','123-456-7890','123 ELm St','Springfield','IL','62701','USA'),
+  ('Jane','Smith','Jane.smith@example.com','234-456-8901','456 Oak St','Madison','WL','53703','USA'),
+   ('Harshad','Patel','harshad.patel@example.com','345-678-9012','789 Dalal St','Mumbai','Maharastra','41520','INDIA');
+
+   Insert into Orders(CustomerID,OrderDate,TotalAmount)
+   values
+   (1,GETDATE(),719.98),
+   (2,GETDATE(),49.99),
+   (3,GETDATE(),44.98); 
+
+
+   insert into OrderItems(OrderID,ProductID,Quantity,Price)
+   values
+   (1,1,1,699.99),
+   (1,3,1,19.99),
+   (2,4,1,49.99),
+   (3,5,1,14.99),
+   (3,6,1,29.99);
+
+
+--Quary 1:Retrieve all orders  for spacific customer
+select o.OrderID,o.OrderDate,o.TotalAmount,oi.ProductID,p.ProductName,oi.Quantity,oi.Price
+from Orders o
+join OrderItems oi on o.OrderID =oi.OrderID
+join Products p on oi.ProductID =p.ProductID
+where o.CustomerID =1;
+
+--Quary 2: find the total sales for each product
+
+select p. ProductID,p.ProductName,sum(oi.Quantity*oi.Price) as 'Total Sales'
+from OrderItems oi
+join Products p on oi.ProductID=p.ProductID
+group by p.ProductID,p.ProductName
+order by 'Total Sales' desc ; 
+
+--Quary 3: Calculate the average order value
+
+select AVG(TotalAmount) as AverageOrderValue from Orders;
+
+--Quary 4: List the top 5 customer by total spending
+select CustomerID,FirstName,LastName,TotalSpent
+from
+(select c.CustomerID,c.FirstName,c.LastName,SUM(o.TotalAmount) as TotalSpent,
+row_number() over (order by sum(o.TotalAmount) desc )as rn
+from Customer c
+join Orders o on c.CustomerID=o.CustomerID
+group by c.CustomerId,c.FirstName,c.LastName)
+sub where rn<=5
+;
+
+--Quary 5: Retrieve the most popular product category
+select CategoryID,CategoryName,TotalQuantitySold
+from(
+select c.CategoryID,c.CategoryName,SUM(oi.Quantity) as TotalQuantitySold,
+Row_number() over (order by SUM(oi.Quantity)desc) as rn
+from OrderItems oi
+join Products p
+on oi.ProductID=p.ProductID
+join Categories c
+on p.CategoryID=c.CategoryID
+group by c.CategoryID,c.CategoryName)sub
+where rn=1;
